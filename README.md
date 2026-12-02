@@ -9,7 +9,7 @@
 | `0501_LedWater` | LED 流水灯（GPIO 输出、数组遍历、延时控制） | STM32F407ZET6 |
 | `0602_MatrixKey` | 4×3 矩阵键盘点灯（行列扫描、消抖、多键功能） | STM32F407ZET6 |
 | `08-10_02_PWM_BreathingLED` | 定时中断驱动流水灯（TIM3 10ms 节拍）+ 外部中断换挡（PE0）+ PWM 呼吸灯（TIM10_CH1 / PF6） | STM32F407ZET6 |
-| `1103_UART_Mobile_Web` | 6 位共阳数码管时钟（TIM6 计时 + TIM7 动态扫描）+ UART 校时 + 手机网页远程设时 | STM32F407ZET6 |
+| `1103_UART_Mobile_Web` | 数码管 + ILI9341 LCD 双显示时钟（TIM6 1Hz 走时 / TIM7 1kHz 扫描）+ DHT11 温湿度采集 + UART 校时协议 + 手机网页监控 | STM32F407ZET6 |
 
 ## 开发环境
 
