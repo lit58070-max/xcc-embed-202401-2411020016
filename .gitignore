@@ -22,6 +22,15 @@ MDK-ARM/
 Thumbs.db
 desktop.ini
 
+# ---- 各类 IDE / AI 编程工具的工作目录（不属于工程内容）----
+.spec-workflow/
+.arts/
+.codeartsdoer/
+.security/
+.cursor/
+.vscode/
+.idea/
+
 # ---- 工具目录（不属于作业内容）----
 .workbuddy/
 *.log

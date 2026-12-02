@@ -36,7 +36,6 @@ XXXX_实验名/
 ├── *.ioc            STM32CubeMX 工程配置
 ├── .cproject        CubeIDE 工程文件
 ├── README.md        实验说明
-└── screenshots/     现象截图
 ```
 
 编译产物（`Debug/`、`*.o`、`*.elf`、`*.hex` 等）已由 `.gitignore` 排除，不纳入版本管理。
