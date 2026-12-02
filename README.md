@@ -6,9 +6,10 @@
 
 | 目录 | 实验内容 | 开发板 |
 |---|---|---|
-| `0501_LedWater` | LED 流水灯 | STM32F407ZET6 |
-| `0602_MatrixKey` | 4×3 矩阵键盘点灯 | STM32F407ZET6 |
-| `07/LCD_Comm` | ILI9341 8080 通信自检（读 ID 0x9341 + MADCTL 写回） | STM32F407ZET6 |
+| `0501_LedWater` | LED 流水灯（GPIO 输出、数组遍历、延时控制） | STM32F407ZET6 |
+| `0602_MatrixKey` | 4×3 矩阵键盘点灯（行列扫描、消抖、多键功能） | STM32F407ZET6 |
+| `08-10_02_PWM_BreathingLED` | 定时中断驱动流水灯（TIM3 10ms 节拍）+ 外部中断换挡（PE0）+ PWM 呼吸灯（TIM10_CH1 / PF6） | STM32F407ZET6 |
+| `1103_UART_Mobile_Web` | 6 位共阳数码管时钟（TIM6 计时 + TIM7 动态扫描）+ UART 校时 + 手机网页远程设时 | STM32F407ZET6 |
 
 ## 开发环境
 
@@ -18,8 +19,11 @@
 | 配置工具 | STM32CubeMX 6.18 |
 | HAL 库 | STM32Cube FW_F4 V1.28.3 |
 | 主控 | STM32F407ZET6（LQFP144，512KB Flash） |
-| 时钟 | HSE 8MHz → PLL → 168MHz（APB1 42MHz / APB2 84MHz） |
+| 时钟 | 多数工程：HSE 8MHz → PLL → 168MHz（APB1 42MHz / APB2 84MHz） |
 | 下载器 | DAP-Link（CMSIS-DAP，SWD 四线） |
+
+> 说明：`08-10_02_PWM_BreathingLED` 使用的是 **HSI 16MHz** 经 PLL（M=8、N=168、P=2）倍频到 168MHz，
+> 不依赖外部晶振。其余工程使用 HSE 8MHz。
 
 ## 目录说明
 
@@ -37,5 +41,17 @@ XXXX_实验名/
 
 编译产物（`Debug/`、`*.o`、`*.elf`、`*.hex` 等）已由 `.gitignore` 排除，不纳入版本管理。
 
-例外：`07/LCD_Comm` 是 Makefile 工程（无 `.ioc` / `.cproject`），直接跑 `build.bat` 编译，
-或按该目录 README 第九节导入 CubeIDE。
+### 1103_UART_Mobile_Web 的附加目录
+
+| 目录 | 内容 |
+|---|---|
+| `web/` | Python 本地网页服务器（`server.py` + `static`），手机与 PC 在同一局域网内打开网页即可设置时间并下发到板子 |
+| `Tools/` | PC 端校时脚本（`pc_set_time.py`、`sync_pc_time.ps1`、`auto_sync.py`），用于把电脑当前时间通过串口写入板子 |
+
+运行网页服务前先安装依赖：
+
+```bash
+cd web
+pip install -r requirements.txt
+python server.py
+```
