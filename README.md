@@ -8,6 +8,7 @@
 |---|---|---|
 | `0501_LedWater` | LED 流水灯 | STM32F407ZET6 |
 | `0602_MatrixKey` | 4×3 矩阵键盘点灯 | STM32F407ZET6 |
+| `07/LCD_Comm` | ILI9341 8080 通信自检（读 ID 0x9341 + MADCTL 写回） | STM32F407ZET6 |
 
 ## 开发环境
 
@@ -35,3 +36,6 @@ XXXX_实验名/
 ```
 
 编译产物（`Debug/`、`*.o`、`*.elf`、`*.hex` 等）已由 `.gitignore` 排除，不纳入版本管理。
+
+例外：`07/LCD_Comm` 是 Makefile 工程（无 `.ioc` / `.cproject`），直接跑 `build.bat` 编译，
+或按该目录 README 第九节导入 CubeIDE。

@@ -21,3 +21,7 @@ MDK-ARM/
 .metadata/
 Thumbs.db
 desktop.ini
+
+# ---- 工具目录（不属于作业内容）----
+.workbuddy/
+*.log

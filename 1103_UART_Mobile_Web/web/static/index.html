@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>串口上报与手机网页监测</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1b2437; --panel2:#222d44; --line:#2e3a52;
+    --text:#e8eef9; --muted:#8fa0bd; --ok:#35d07f; --warn:#f2b134;
+    --bad:#ff6b6b; --accent:#5aa9ff; --temp:#ff8a5c; --humi:#4ec8e0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:16px 14px 28px;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;justify-content:center;min-height:100vh;
+  }
+  .wrap{width:100%;max-width:460px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+  h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px}
+  .sub{font-size:11px;color:var(--muted)}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .badge{
+    font-size:11.5px;padding:4px 9px;border-radius:999px;background:var(--panel2);
+    color:var(--muted);border:1px solid var(--line);white-space:nowrap
+  }
+  .badge.ok{color:var(--ok);border-color:rgba(53,208,127,.45);background:rgba(53,208,127,.08)}
+  .badge.bad{color:var(--bad);border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.08)}
+  .badge.warn{color:var(--warn);border-color:rgba(242,177,52,.45);background:rgba(242,177,52,.08)}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;margin-bottom:12px
+  }
+  .hero{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  .metric{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 12px;text-align:center
+  }
+  .metric .label{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .metric .val{font-size:40px;line-height:1.05;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .metric .unit{font-size:14px;color:var(--muted);margin-left:2px;font-weight:400}
+  .metric.temp .val{color:var(--temp)}
+  .metric.humi .val{color:var(--humi)}
+  body.stale .metric .val{opacity:.45}
+  body.stale .metric .stale-mark{display:block}
+  .stale-mark{display:none;font-size:11px;color:var(--warn);margin-top:6px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
+  .row + .row{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .row .k{color:var(--muted)}
+  .row .v{font-variant-numeric:tabular-nums;text-align:right}
+  .chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .chart-head .t{font-size:12.5px;color:var(--muted)}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:1px}
+  canvas{width:100%;height:150px;display:block}
+  .empty{font-size:12px;color:var(--muted);text-align:center;padding:34px 0}
+  button{
+    width:100%;margin-top:2px;padding:13px 16px;font-size:15px;font-weight:600;
+    border-radius:13px;border:1px solid rgba(90,169,255,.5);background:rgba(90,169,255,.14);
+    color:var(--accent);font-family:inherit
+  }
+  button:active{transform:scale(.99)}
+  button:disabled{opacity:.45;border-color:var(--line);color:var(--muted);background:var(--panel2)}
+  .syncnote{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.5;min-height:18px}
+  .syncnote.ok{color:var(--ok)}
+  .syncnote.bad{color:var(--bad)}
+  .syncnote.warn{color:var(--warn)}
+  footer{font-size:11px;color:#6d7d99;line-height:1.6;margin-top:16px}
+  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+  .counts div span{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
+  .counts div b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>串口上报与网页监测</h1>
+    <div class="sub" id="hosttime">--:--:--</div>
+  </header>
+
+  <div class="badges">
+    <span class="badge" id="b-link">连接：未知</span>
+    <span class="badge" id="b-sensor">传感器：等待数据</span>
+    <span class="badge" id="b-fresh">数据：--</span>
+    <span class="badge" id="b-demo" style="display:none">演示数据</span>
+  </div>
+
+  <div class="hero">
+    <div class="metric temp">
+      <div class="label">温度</div>
+      <div class="val"><span id="temp">--</span><span class="unit">°C</span></div>
+      <div class="stale-mark" id="temp-stale">读数已过期</div>
+    </div>
+    <div class="metric humi">
+      <div class="label">湿度</div>
+      <div class="val"><span id="humi">--</span><span class="unit">%RH</span></div>
+      <div class="stale-mark" id="humi-stale">读数已过期</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chart-head">
+      <span class="t">最近 180 次采样趋势</span>
+      <span class="legend">
+        <span><i class="dot" style="background:var(--temp)"></i>温度</span>
+        <span><i class="dot" style="background:var(--humi)"></i>湿度</span>
+      </span>
+    </div>
+    <canvas id="chart"></canvas>
+    <div class="empty" id="chart-empty">还没有有效数据</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="k">最近有效读数</span><span class="v" id="lastvalid">--</span></div>
+    <div class="row"><span class="k">数据年龄（电脑接收时刻起算）</span><span class="v" id="age">--</span></div>
+    <div class="row"><span class="k">上报序号 ENV seq</span><span class="v" id="seq">--</span></div>
+    <div class="row"><span class="k">开发板复位标志</span><span class="v" id="reset">--</span></div>
+    <div class="row"><span class="k">串口 / 服务端口</span><span class="v" id="port">--</span></div>
+  </div>
+
+  <div class="card">
+    <button id="btn-sync" type="button">用电脑时间校准开发板（下发 7 字节）</button>
+    <div class="syncnote" id="syncnote">未校时</div>
+  </div>
+
+  <div class="card">
+    <div class="counts">
+      <div><b id="c-env">0</b><span>ENV 行</span></div>
+      <div><b id="c-err">0</b><span>ERR 行</span></div>
+      <div><b id="c-bad">0</b><span>丢弃行</span></div>
+      <div><b id="c-ack">0</b><span>ACK 行</span></div>
+    </div>
+  </div>
+
+  <footer>
+    页面只负责显示"上位机收到了什么"，1 秒刷新一次；数字不刷新不代表采集停止。<br>
+    数据年龄超过 7 秒会变灰：说明电脑已经 7 秒没收到 ENV 行，先查串口与供电，别先怀疑网页。<br>
+    校时是否成功以开发板回的 <code>TIME,OK</code> 为准，网页上的提示只是转述。
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var last = null;
+  var polling = false;
+
+  function fmtNum(v, digits) {
+    if (v === null || v === undefined) { return "--"; }
+    return Number(v).toFixed(digits);
+  }
+
+  function setBadge(el, text, cls) {
+    el.textContent = text;
+    el.className = "badge" + (cls ? " " + cls : "");
+  }
+
+  function drawChart(history) {
+    var cv = $("chart");
+    var empty = $("chart-empty");
+    if (!history || history.length < 2) {
+      cv.style.display = "none";
+      empty.style.display = "block";
+      return;
+    }
+    cv.style.display = "block";
+    empty.style.display = "none";
+
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    var padL = 30, padR = 6, padT = 8, padB = 16;
+    var plotW = w - padL - padR, plotH = h - padT - padB;
+
+    var temps = history.map(function (p) { return p[1]; });
+    var humis = history.map(function (p) { return p[2]; });
+    var vals = temps.concat(humis);
+    var lo = Math.min.apply(null, vals);
+    var hi = Math.max.apply(null, vals);
+    if (hi - lo < 4) { var mid = (hi + lo) / 2; lo = mid - 2; hi = mid + 2; }
+    lo = Math.floor(lo); hi = Math.ceil(hi);
+
+    function x(i) { return padL + (history.length === 1 ? 0 : plotW * i / (history.length - 1)); }
+    function y(v) { return padT + plotH * (1 - (v - lo) / (hi - lo)); }
+
+    // 网格 + 刻度
+    g.strokeStyle = "rgba(46,58,82,.9)";
+    g.fillStyle = "#8fa0bd";
+    g.lineWidth = 1;
+    g.font = "10px -apple-system,Segoe UI,sans-serif";
+    g.textAlign = "right";
+    g.textBaseline = "middle";
+    for (var k = 0; k <= 3; k++) {
+      var v = lo + (hi - lo) * k / 3;
+      var yy = Math.round(y(v)) + 0.5;
+      g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke();
+      g.fillText(String(Math.round(v)), padL - 5, yy);
+    }
+
+    function line(arr, color, fill) {
+      g.beginPath();
+      arr.forEach(function (v, i) { i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)); });
+      g.strokeStyle = color;
+      g.lineWidth = 1.8;
+      g.lineJoin = "round";
+      g.stroke();
+      if (fill) {
+        g.lineTo(x(arr.length - 1), padT + plotH);
+        g.lineTo(x(0), padT + plotH);
+        g.closePath();
+        g.fillStyle = fill;
+        g.fill();
+      }
+    }
+
+    line(temps, "#ff8a5c", "rgba(255,138,92,.12)");
+    line(humis, "#4ec8e0", null);
+
+    // 最新点
+    var n = history.length - 1;
+    g.beginPath(); g.arc(x(n), y(temps[n]), 2.6, 0, Math.PI * 2);
+    g.fillStyle = "#ff8a5c"; g.fill();
+    g.beginPath(); g.arc(x(n), y(humis[n]), 2.6, 0, Math.PI * 2);
+    g.fillStyle = "#4ec8e0"; g.fill();
+  }
+
+  function renderSync(s) {
+    var note = $("syncnote");
+    var btn = $("btn-sync");
+    var map = {
+      idle: ["未校时", ""],
+      queued: ["已排入校时队列，等待串口线程执行……", "warn"],
+      probing: ["正在探测 7 字节边界（发 0xFF 并数 ACK）……", "warn"],
+      setting: ["正在下发 7 字节时间包，等待板子回 TIME,OK……", "warn"],
+      ok: ["", "ok"],
+      failed: ["", "bad"]
+    };
+    var m = map[s.state] || [s.detail || "", ""];
+    note.textContent = (s.state === "ok" || s.state === "failed") ? (s.detail || m[0]) : m[0];
+    note.className = "syncnote" + (m[1] ? " " + m[1] : "");
+    btn.disabled = (s.state === "queued" || s.state === "probing" || s.state === "setting");
+  }
+
+  function render(d) {
+    last = d;
+
+    setBadge($("b-link"), d.connected ? "连接：串口已打开" : "连接：未连接",
+             d.connected ? "ok" : "bad");
+    if (d.sensor === "ok") {
+      setBadge($("b-sensor"), "传感器：正常", "ok");
+    } else if (d.sensor === "error") {
+      setBadge($("b-sensor"), "传感器：采集失败 · 错误码 " + d.err_code, "bad");
+    } else {
+      setBadge($("b-sensor"), "传感器：等待数据", "");
+    }
+    if (d.stale) {
+      setBadge($("b-fresh"), "数据：已过期 " + (d.age === null ? "" : d.age.toFixed(1) + " 秒"), "warn");
+    } else {
+      setBadge($("b-fresh"), "数据：实时 · " + d.age.toFixed(1) + " 秒前", "ok");
+    }
+    $("b-demo").style.display = d.demo ? "inline-block" : "none";
+
+    document.body.className = d.stale ? "stale" : "";
+
+    $("temp").textContent = fmtNum(d.temp, 1);
+    $("humi").textContent = fmtNum(d.humi, 1);
+    $("lastvalid").textContent = d.last_valid || "--";
+    $("age").textContent = d.age === null ? "--" : d.age.toFixed(1) + " 秒";
+    $("seq").textContent = d.seq === null ? "--" : d.seq;
+    $("reset").textContent = d.board_reset_at ? d.board_reset_at + " 收到 Hello" : "本次未收到";
+    $("port").textContent = (d.port || "--") + " / 8765";
+    $("hosttime").textContent = d.host_time || "--:--:--";
+
+    $("c-env").textContent = d.counts.env;
+    $("c-err").textContent = d.counts.err;
+    $("c-bad").textContent = d.counts.bad;
+    $("c-ack").textContent = d.counts.ack;
+
+    renderSync(d.sync);
+    drawChart(d.history);
+  }
+
+  function poll() {
+    if (polling) { return; }
+    polling = true;
+    fetch("/api/data", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(render)
+      .catch(function () {
+        setBadge($("b-link"), "连接：无法访问上位机服务", "bad");
+      })
+      .then(function () { polling = false; });
+  }
+
+  $("btn-sync").addEventListener("click", function () {
+    if (!last || !last.connected) {
+      $("syncnote").textContent = "串口没连上，先让服务连到开发板再校时。";
+      $("syncnote").className = "syncnote bad";
+      return;
+    }
+    $("btn-sync").disabled = true;
+    fetch("/api/sync", { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        $("syncnote").textContent = j.ok ? (j.note || "已排队") : (j.error || "请求被拒绝");
+        $("syncnote").className = "syncnote " + (j.ok ? "warn" : "bad");
+        poll();
+      })
+      .catch(function () {
+        $("syncnote").textContent = "POST 失败：服务没响应";
+        $("syncnote").className = "syncnote bad";
+        $("btn-sync").disabled = false;
+      });
+  });
+
+  poll();
+  setInterval(poll, 1000);
+  window.addEventListener("resize", function () { if (last) { drawChart(last.history); } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+{
+    "clawMode.mode": "claw",
+    "cmake.sourceDirectory": "I:/stm32f407/HAL/UART2/Drivers/CMSIS/NN"
+}
